@@ -182,6 +182,13 @@ body.preview-locked{overflow:hidden}
 @media(max-width:540px){body.batch-grid .batch-cards{grid-template-columns:1fr}}
 .batch-cards article{min-width:0;align-content:start;overflow-wrap:anywhere}.batch-cards video,.batch-cards img{max-width:100%;max-height:130px}
 .batch-cards progress{width:100%;accent-color:#d6b778}.batch-issue{border:1px solid #a66c54}
+</style><style>
+#meta-tree{max-height:26rem;overflow:auto}
+#meta-tree details{border:1px solid #373942;border-radius:10px;margin:6px 0;padding:0 10px}
+#meta-tree summary,#meta-tree button{cursor:pointer;padding:10px 4px;overflow-wrap:anywhere}
+#meta-tree button{display:block;width:100%;text-align:left;border-top:1px solid #373942}
+#meta-tree button:hover,#meta-tree button[aria-pressed=true]{color:#ffcf70}
+#meta-notice{overflow-wrap:anywhere}
 </style></head>
 <body class="antialiased flex flex-col min-h-screen">
 
@@ -485,16 +492,16 @@ body.preview-locked{overflow:hidden}
                     <h2 class="text-brand-gold text-xl md:text-2xl font-bold font-sans mb-2 flex items-center gap-2">
                         <i class="ph ph-film-strip"></i> Metadados do catálogo
                     </h2>
-                    <p class="text-xs text-brand-text mb-6 leading-relaxed">Escolha um título e abra a seção que deseja editar.</p>
-
-                    <div class="mb-6 w-full">
-                        <label class="block text-white text-sm mb-2 font-medium">Selecione o Vídeo / Conteúdo</label>
-                        <select id="meta-select-video" onchange="carregarMetadadosParaEdicao()" class="w-full p-3.5 rounded-xl bg-[#2A2C33] border border-brand-gold/30 text-white text-sm cursor-pointer shadow-md outline-none focus:border-brand-gold">
-                            <option value="" disabled selected>Escolha um título cadastrado...</option>
-                            <!-- Preenchido via JS -->
-                        </select>
+                    <div class="mb-5">
+                        <label for="meta-search" class="block text-sm mb-2">Pesquisar no catálogo</label>
+                        <div class="flex items-center gap-2 bg-black/40 rounded-xl border border-white/10 px-3">
+                            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+                            <input type="search" id="meta-search" placeholder="Título, categoria, ano ou elenco" class="w-full p-3 bg-transparent">
+                        </div>
+                        <small id="meta-count" aria-live="polite"></small>
+                        <div id="meta-tree"></div>
+                        <select id="meta-select-video" hidden aria-label="Conteúdo em edição"></select>
                     </div>
-
                     <form id="form-metadados" onsubmit="salvarMetadadosConteudo(event)" class="flex flex-col gap-6 hidden animate-fadeIn w-full">
                         
                         <details class="meta-folder" open><summary>Identificação e capa</summary>
@@ -524,6 +531,7 @@ body.preview-locked{overflow:hidden}
                                 </div>
                             </div>
 
+                            <label>Descrição do vídeo<textarea id="meta-description" class="block w-full p-3 rounded bg-black/40" rows="3"></textarea></label>
                             <button type="button" onclick="document.getElementById('upload-meta-capa').click()">Escolher nova capa</button>
                             <label>Usar capa do catálogo<select id="existingCover" class="block w-full p-2 rounded bg-black"></select></label>
                         </div></details>
@@ -540,7 +548,7 @@ body.preview-locked{overflow:hidden}
                                             <i class="ph ph-video-camera"></i> Trocar Vídeo Principal
                                         </button>
                                         <input type="file" id="upload-meta-video" accept="video/*" class="hidden" onchange="previewMetaVideo(event)">
-                                        <label class="text-[10px] text-brand-text font-bold uppercase">Formato<select id="meta-video-format" class="mt-1 w-full p-2 rounded bg-black/40 text-white text-xs"><option value="full">Vídeo normal</option><option value="short">Short vertical</option></select></label><label class="block text-sm">Visibilidade no YouTube<select id="meta-privacy" class="block w-full rounded bg-black p-2"><option value="unlisted">Não listado (apenas com link)</option><option value="public">Público</option><option value="private">Privado</option></select></label>
+                                        <label class="text-[10px] text-brand-text font-bold uppercase">Formato<select id="meta-video-format" class="mt-1 w-full p-2 rounded bg-black/40 text-white text-xs"><option value="full">Vídeo normal</option><option value="short">Short vertical</option></select></label><label class="block text-sm">Visibilidade no YouTube<select id="meta-privacy" class="block w-full rounded bg-black p-2"><option value="">Manter visibilidade atual</option><option value="unlisted">Não listado (apenas com link)</option><option value="public">Público</option><option value="private">Privado</option></select></label>
                                         <button type="button" id="btn-send-meta-youtube" onclick="enviarMetaVideoYoutube()" class="w-full bg-red-600 hover:bg-red-500 text-white px-4 py-2.5 rounded-lg text-[10px] font-black uppercase">Enviar vídeo principal ao YouTube</button>
                                         <label class="block text-xs">Formato na galeria<select id="metaGalleryFormat" class="w-full bg-black p-2"><option value="">Pelo cadastro</option><option>Horizontal</option><option>Vertical</option></select></label><label class="block text-xs">Vincular vídeo existente do YouTube<input type="url" id="existingVideoLink" class="w-full bg-black p-2 rounded" placeholder="Cole o link para substituir o vídeo"></label>
 <span id="meta-video-status" class="text-[9px] text-brand-text italic truncate text-center sm:text-left">Vídeo atual mantido.</span>
@@ -603,6 +611,8 @@ body.preview-locked{overflow:hidden}
                         </div>
 
                         </details>
+                        <p class="text-xs text-brand-text">Título, descrição, capa e visibilidade são sincronizados com o vídeo principal no YouTube. Categorias, ficha técnica e apresentação são configurações do portfólio.</p>
+                        <p id="meta-notice" role="status" aria-live="polite"></p>
                         <button type="submit" id="btn-salvar-metadados" class="w-full bg-brand-blue hover:bg-brand-blue-hover text-white py-4 rounded-xl font-black transition tracking-wide mt-4 shadow-[0_4px_15px_rgba(37,99,235,0.4)] text-lg">
                             Salvar alterações
                         </button>
@@ -2068,7 +2078,7 @@ body.preview-locked{overflow:hidden}
         }
         function formatOf(item){
             if(['Horizontal','Vertical'].includes(item.galleryFormat)) return item.galleryFormat;
-            if(item.isShort || (Array.isArray(item.menuIds) && item.menuIds.includes('menu2') || item.menuIds==='menu2') || /^conte[uú]dos$/i.test(item.trilho || '')) return 'Vertical';
+            if(item.isShort || [90,270].includes(Number(item.orientacao)) || item.menuId==='menu2' || (Array.isArray(item.menuIds) && item.menuIds.includes('menu2') || item.menuIds==='menu2') || /^conte[uú]dos$/i.test(item.trilho || '')) return 'Vertical';
             return 'Horizontal';
         }
         galleryFormat.onchange = renderGallery;
@@ -2166,7 +2176,7 @@ body.preview-locked{overflow:hidden}
                         videoDecisionActions(item,youtubeId,action);
                     }
                     if(item.videoUrl) action('Assistir',()=>{renderAdminVideoPreview(galleryDialog.querySelector('video'),item.videoUrl);galleryDialog.showModal();});
-                    action('Editar',()=>{navigate('ads');const select=document.getElementById('meta-select-video');select.value=item.id;carregarMetadadosParaEdicao();select.scrollIntoView({block:'start'});});
+                    action('Editar',()=>{navigate('ads');const select=document.getElementById('meta-select-video');select.value=item.id;carregarMetadadosParaEdicao();document.getElementById('meta-titulo').scrollIntoView({block:'center'});});
                     action('Excluir',async()=>{try{await excluirConteudo(item.id);}catch(e){showToast(e.message,true);}});
                 }
             }
@@ -2225,11 +2235,12 @@ body.preview-locked{overflow:hidden}
                 removeDialog.close();showToast('Vídeo excluído do canal.');
             } catch(err){out.textContent=err.message;} finally{this.disabled=false;}
         };
-        async function saveReplacement(id,payload){
+        async function saveReplacement(id,payload,original){
             const ref=doc(db,'artifacts',appId,'public','data','catalog',id);
             const old=await runTransaction(db,async tx=>{
                 const snap=await tx.get(ref);
                 if(!snap.exists())throw Error('O conteúdo já não existe.');
+                if(original && (JSON.stringify(snap.data().updatedAt)!==JSON.stringify(original.updatedAt) || snap.data().metaYoutubePending?.revision!==original.metaYoutubePending?.revision))throw Error('Este cadastro foi atualizado em outra sessão. Abra o título novamente antes de salvar.');
                 if(payload.videoUrl && galleryYoutubeId(payload.videoUrl)!==galleryYoutubeId(snap.data().videoUrl))payload.youtubeDecision=null;
                 tx.update(ref,payload);return snap.data();
             });
@@ -2518,6 +2529,7 @@ body.preview-locked{overflow:hidden}
                 const selector=document.getElementById('meta-select-video'), previous=selector.value;
                 selector.innerHTML=selectOptions;
                 if(previous)selector.value=previous;
+                renderMetaTree();
                 if(!selector.value)document.getElementById('form-metadados').classList.add('hidden');
                 
                 renderListaOrdem(Array.from(categoriasExistem));
@@ -2570,9 +2582,10 @@ body.preview-locked{overflow:hidden}
         window.previewMetaCapa = function(e) {
             const f = e.target.files[0];
             if (f) {
+                document.getElementById('existingCover').value='';
                 selectedMetaCoverFile = f;
                 const r = new FileReader();
-                r.onload = (evt) => document.getElementById('meta-preview-capa').src = evt.target.result;
+                r.onload = (evt) => {if(selectedMetaCoverFile===f)document.getElementById('meta-preview-capa').src = evt.target.result;};
                 r.readAsDataURL(f);
                 showToast("Nova capa selecionada.");
             }
@@ -2609,7 +2622,7 @@ body.preview-locked{overflow:hidden}
                 const preview = document.getElementById('meta-video-preview');
                 if (!preview.videoWidth || !Number.isFinite(preview.duration)) throw Error('Aguarde a leitura da duração e da orientação do arquivo.');
                 if (videoIsShort(preview.videoWidth,preview.videoHeight,preview.duration) !== (document.getElementById('meta-video-format').value==='short')) throw Error('Escolha o formato compatível com a orientação e a duração do arquivo.');
-                const out = await uploadVideoToYoutube(selectedMetaVideoFile, { privacyStatus: document.getElementById('meta-privacy').value, title: document.getElementById('meta-titulo').value || selectedMetaVideoFile.name, isShort: document.getElementById('meta-video-format').value === 'short', onProgress: pct => { document.getElementById('upload-meta-video-progress').classList.remove('hidden'); document.getElementById('upload-meta-video-bar').style.width = pct + '%'; btn.innerText = `ENVIANDO: ${pct}%`; } });
+                const out = await uploadVideoToYoutube(selectedMetaVideoFile, { privacyStatus: document.getElementById('meta-privacy').value || 'unlisted', title: document.getElementById('meta-titulo').value || selectedMetaVideoFile.name, isShort: document.getElementById('meta-video-format').value === 'short', onProgress: pct => { document.getElementById('upload-meta-video-progress').classList.remove('hidden'); document.getElementById('upload-meta-video-bar').style.width = pct + '%'; btn.innerText = `ENVIANDO: ${pct}%`; } });
                 selectedMetaVideoYoutubeUrl = out.url;
                 document.getElementById('meta-video-status').innerText = 'Enviado ao YouTube. Salve os metadados para vincular.';
                 showToast('Vídeo enviado ao YouTube.');
@@ -2617,11 +2630,137 @@ body.preview-locked{overflow:hidden}
             finally { btn.disabled = false; btn.innerText = 'Enviar vídeo principal ao YouTube'; }
         };
 
+        const metaTree = document.getElementById('meta-tree');
+        const metaSearch = document.getElementById('meta-search');
+        const metaNotice = document.getElementById('meta-notice');
+        const expandedFolders = new Set();
+        let metaOriginal;
+        const searchKey = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        function renderMetaTree(){
+            const terms = searchKey(metaSearch.value).trim().split(/\s+/).filter(Boolean);
+            const groups = new Map();
+            const found = new Set();
+            for(const item of cacheCatalogo){
+                const format = formatOf(item)==='Vertical' ? 'Verticais' : 'Horizontais';
+                const categories = itemCategories(item);
+                const words = searchKey([item.titulo,item.descricao,...categories,format,formatOf(item),item.ano,item.elenco,item.genero1,item.genero2,item.selo,item.videoUrl].join(' '));
+                if(!terms.every(term=>words.includes(term)))continue;
+                found.add(item.id);
+                for(const category of categories){
+                    if(!groups.has(category))groups.set(category,new Map());
+                    const formats=groups.get(category);
+                    if(!formats.has(format))formats.set(format,[]);
+                    formats.get(format).push(item);
+                }
+            }
+            function folder(parent,label,count,key){
+                const box=document.createElement('details'), summary=document.createElement('summary');
+                summary.textContent='📁 '+label+' ('+count+')';
+                box.open=terms.length>0 || expandedFolders.has(key);
+                box.ontoggle=()=>{if(!terms.length && box.isConnected){
+                    if(box.open)expandedFolders.add(key);else expandedFolders.delete(key);
+                }};
+                box.append(summary);parent.append(box);return box;
+            }
+            metaTree.replaceChildren();
+            for(const category of [...groups.keys()].sort((a,b)=>a.localeCompare(b,'pt-BR'))){
+                const formats=groups.get(category);
+                const parent=folder(metaTree,category,[...formats.values()].reduce((sum,items)=>sum+items.length,0),JSON.stringify([category]));
+                for(const format of ['Horizontais','Verticais']){
+                    const items=formats.get(format);
+                    if(!items)continue;
+                    const box=folder(parent,format,items.length,JSON.stringify([category,format]));
+                    for(const item of items.sort((a,b)=>String(a.titulo||'').localeCompare(String(b.titulo||''),'pt-BR'))){
+                        const button=document.createElement('button');
+                        button.type='button';button.textContent=item.titulo||'Sem título';
+                        button.setAttribute('aria-pressed',String(document.getElementById('meta-select-video').value===item.id));
+                        button.onclick=()=>{
+                            const selector=document.getElementById('meta-select-video');
+                            if(selector.disabled)return;
+                            selector.value=item.id;carregarMetadadosParaEdicao();
+                            document.getElementById('meta-titulo').focus();
+                        };
+                        box.append(button);
+                    }
+                }
+            }
+            document.getElementById('meta-count').textContent=found.size ? found.size+' conteúdo(s)' : terms.length?'Nenhum conteúdo encontrado.':'Nenhum conteúdo cadastrado.';
+        }
+        metaSearch.oninput=renderMetaTree;
+        async function youtubeMetaRequest(url,token,options={}){
+            const response=await fetch(url,{...options,headers:{...options.headers,Authorization:'Bearer '+token}});
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok){
+                if(response.status===401)youtubeSessions.clear();
+                throw Error(result.error?.message || 'YouTube retornou HTTP '+response.status+'.');
+            }
+            return result;
+        }
+        async function youtubeCoverBlob(url,file){
+            let blob=file;
+            if(!blob){
+                const response=await fetch(url);
+                if(!response.ok)throw Error('Falha ao ler a capa do catálogo.');
+                blob=await response.blob();
+            }
+            if(['image/jpeg','image/png'].includes(blob.type) && blob.size<=50*1024*1024)return blob;
+            const bitmap=await createImageBitmap(blob);
+            const canvas=document.createElement('canvas');
+            const scale=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+            canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+            canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+            const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
+            if(!jpeg)throw Error('Não foi possível converter a capa. Escolha um JPEG ou PNG.');
+            return jpeg;
+        }
+        async function applyYoutubeMetadata(job,token,file,short){
+            const base='https://www.googleapis.com/youtube/v3/videos';
+            const data=await youtubeMetaRequest(base+'?part=snippet,status,processingDetails,contentDetails&id='+job.id,token);
+            const video=data.items?.[0];
+            if(!video)throw Error('Vídeo indisponível. Confira a conta e o canal autorizados.');
+            const update={id:job.id}, parts=[];
+            if(('title' in job && job.title!==video.snippet.title) || ('description' in job && job.description!==(video.snippet.description||''))){
+                const snippet={};
+                for(const key of ['title','description','categoryId','tags','defaultLanguage','defaultAudioLanguage'])
+                    if(key in video.snippet)snippet[key]=video.snippet[key];
+                if('title' in job)snippet.title=job.title;
+                if('description' in job)snippet.description=job.description;
+                update.snippet=snippet;parts.push('snippet');
+            }
+            if(job.privacy && job.privacy!==video.status.privacyStatus){
+                const status={privacyStatus:job.privacy};
+                for(const key of ['embeddable','license','publicStatsViewable','selfDeclaredMadeForKids','containsSyntheticMedia'])
+                    if(key in video.status)status[key]=video.status[key];
+                if(job.privacy==='private' && video.status.publishAt)status.publishAt=video.status.publishAt;
+                update.status=status;parts.push('status');
+            }
+            if(parts.length){
+                const saved=await youtubeMetaRequest(base+'?part='+parts.join(','),token,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(update)});
+                if(saved.status)video.status=saved.status;
+            }
+            if(job.cover){
+                if(short && video.processingDetails?.processingStatus && video.processingDetails.processingStatus!=='succeeded')
+                    throw Error('Aguarde o processamento do Short no YouTube e salve novamente para enviar a capa.');
+                const blob=await youtubeCoverBlob(job.cover,file);
+                await youtubeMetaRequest('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId='+job.id,token,{method:'POST',headers:{'Content-Type':blob.type},body:blob});
+            }
+            return youtubeAvailability(job.id,video);
+        }
+
         window.carregarMetadadosParaEdicao = function() {
-            const selectId = document.getElementById('meta-select-video').value;
+            const selector=document.getElementById('meta-select-video');
+            if(selector.disabled && metaOriginal && selector.value!==metaOriginal.id){selector.value=metaOriginal.id;return;}
+            const selectId = selector.value;
             const item = cacheCatalogo.find(c => c.id === selectId);
             if (!item) return;
             
+            metaOriginal=item;
+            renderMetaTree();
+            metaNotice.textContent=item.metaYoutubePending ? 'Salvo no catálogo. Clique em Salvar alterações para tentar a sincronização pendente com o YouTube.' : '';
+            document.getElementById('meta-description').value=item.descricao || '';
+            document.getElementById('meta-privacy').value='';
+            document.getElementById('upload-meta-capa').value='';
+            document.getElementById('upload-meta-video').value='';
             document.getElementById('form-metadados').classList.remove('hidden');
             
             // Popula as informações de identificação e visuais (Título, Capa e Trilho)
@@ -2652,7 +2791,7 @@ body.preview-locked{overflow:hidden}
                 if(!other.capaUrl || used.has(other.capaUrl)) continue;
                 used.add(other.capaUrl); covers.add(new Option(other.titulo || 'Capa', other.capaUrl));
             }
-            covers.onchange = () => document.getElementById('meta-preview-capa').src = covers.value || item.capaUrl || '';
+            covers.onchange = () => {selectedMetaCoverFile=null;document.getElementById('upload-meta-capa').value='';document.getElementById('meta-preview-capa').src = covers.value || item.capaUrl || '';};
             selectedMetaVideoYoutubeUrl = item.videoUrl || '';
             document.getElementById('meta-video-format').value = item.isShort ? 'short' : 'full';syncTrailerVisibility();
             document.getElementById('meta-video-status').innerText = "Vídeo atual mantido.";
@@ -2682,7 +2821,11 @@ body.preview-locked{overflow:hidden}
             if(!id) return showToast("Selecione um vídeo primeiro.", true);
             
             const btn = document.getElementById('btn-salvar-metadados');
+            if(btn.disabled || !metaOriginal || metaOriginal.id!==id)return;
+            const original=metaOriginal;
             const originalBtnText = "Salvar alterações";
+            let catalogSaved=false;
+            metaNotice.textContent='';
             btn.innerText = "PROCESSANDO..."; btn.disabled = true;
             const select=document.getElementById('meta-select-video');
             select.disabled=true;
@@ -2699,6 +2842,19 @@ body.preview-locked{overflow:hidden}
                     
                     else throw Error('Use um link do YouTube para o vídeo principal.');
                 }
+                const ytId=galleryYoutubeId(finalVideoUrl);
+                const previous=original.metaYoutubePending;
+                const job={...(previous?.id===ytId ? previous : {}),id:ytId};
+                const title=document.getElementById('meta-titulo').value.trim();
+                const description=document.getElementById('meta-description').value;
+                const privacy=document.getElementById('meta-privacy').value;
+                if(title!==(original.titulo||''))job.title=title;
+                if(description!==(original.descricao||''))job.description=description;
+                if(privacy)job.privacy=privacy;
+                if(ytId && 'title' in job && (!job.title || [...job.title].length>100))throw Error('Use um título de 1 a 100 caracteres para o YouTube.');
+                if(ytId && 'description' in job && new TextEncoder().encode(job.description).length>5000)throw Error('Reduza a descrição para até 5.000 bytes.');
+                const sync=ytId && (Object.keys(job).length>1 || selectedMetaCoverFile || (finalCoverUrl && finalCoverUrl!==original.capaUrl));
+                const tokenResult=sync ? ensureYoutubeIdentity('https://www.googleapis.com/auth/youtube.force-ssl').then(token=>({token}),error=>({error})) : null;
                 // 1. Upload de Nova Capa (se selecionada)
                 if (selectedMetaCoverFile) {
                     btn.innerText = "SUBINDO NOVA CAPA...";
@@ -2714,7 +2870,8 @@ body.preview-locked{overflow:hidden}
                 btn.innerText = "SINCRONIZANDO TUDO...";
                 
                 const payload = {
-                    titulo: document.getElementById('meta-titulo').value,
+                    titulo: title,
+                    descricao:description,
                     galleryFormat:document.getElementById('metaGalleryFormat').value,
                     trilho: document.getElementById('meta-trilho').value,
                     genero1: document.getElementById('meta-genero1').value,
@@ -2730,15 +2887,34 @@ body.preview-locked{overflow:hidden}
                 };
                 
                 if(finalCoverUrl) payload.capaUrl = finalCoverUrl;
-                if(galleryYoutubeId(finalVideoUrl))payload.youtubeCheck=await verifyVideo(galleryYoutubeId(finalVideoUrl));
+                if(String(original.trilho || '')===payload.trilho && Array.isArray(original.trilho))payload.trilho=original.trilho;
+                if(sync){
+                    if(finalCoverUrl && finalCoverUrl!==original.capaUrl)job.cover=finalCoverUrl;
+                    job.revision=crypto.randomUUID();payload.metaYoutubePending=job;
+                }else if(previous)payload.metaYoutubePending=null;
+                if(!sync && ytId && (ytId!==galleryYoutubeId(original.videoUrl) || !original.youtubeCheck))payload.youtubeCheck=await verifyVideo(ytId);
                 if(finalVideoUrl) payload.videoUrl = finalVideoUrl;
                 if(finalVideoUrl && selectedMetaVideoFile) payload.isShort = document.getElementById('meta-video-format').value === 'short';
 
                 if(metaTrailers.changed && document.getElementById('meta-video-format').value==='full')
-                    Object.assign(payload,await metaTrailers.save(payload.titulo,document.getElementById('meta-privacy').value));
+                    Object.assign(payload,await metaTrailers.save(payload.titulo,privacy || 'unlisted'));
                 // Executa a atualização do documento existente
-                await saveReplacement(id,payload);
-                
+                await saveReplacement(id,payload,original);
+                catalogSaved=true;
+                const coverFile=selectedMetaCoverFile;
+                Object.assign(original,payload);
+                if(sync){
+                    const grant=await tokenResult;
+                    if(grant.error)throw grant.error;
+                    const check=await applyYoutubeMetadata(job,grant.token,coverFile,payload.isShort ?? original.isShort);
+                    const ref=doc(db,'artifacts',appId,'public','data','catalog',id);
+                    await runTransaction(db,async tx=>{
+                        const current=(await tx.get(ref)).data();
+                        if(current?.metaYoutubePending?.revision!==job.revision)throw Error('O cadastro mudou durante a sincronização. Reabra a versão atual.');
+                        tx.update(ref,{metaYoutubePending:null,youtubeCheck:check});
+                    });
+                    original.metaYoutubePending=null;
+                }
                 showToast(payload.youtubeCheck ? "Cadastro atualizado · "+availabilityLabel(payload.youtubeCheck) : "Metadados, Vídeo e Trailer atualizados com sucesso!");
                 
                 // Reseta estados locais de arquivos após sucesso
@@ -2752,8 +2928,10 @@ body.preview-locked{overflow:hidden}
                 
                 // Recarrega a visualização para garantir que os dados novos apareçam no formulário
                 carregarMetadadosParaEdicao();
-
+                metaNotice.textContent=sync?'Salvo no catálogo e sincronizado com o YouTube.':'Alterações salvas no catálogo.';
             } catch (err) {
+                if(catalogSaved)carregarMetadadosParaEdicao();
+                metaNotice.textContent=(catalogSaved?'Salvo no catálogo. Sincronização com o YouTube pendente. ':'')+(err.message || 'Erro ao salvar.');
                 console.error("Erro Crítico na Edição de Metadados:", err);
                 showToast(err.message || "Erro ao salvar a atualização.", true);
             } finally {
