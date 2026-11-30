@@ -2246,6 +2246,7 @@ body.preview-locked{overflow:hidden}
             });
             if(payload.videoUrl && galleryYoutubeId(old.videoUrl) && galleryYoutubeId(old.videoUrl)!==galleryYoutubeId(payload.videoUrl))
                 offerRemoval(old.videoUrl,'Substituição salva. Vídeo anterior de '+(old.titulo || 'conteúdo'));
+            return {...old,...payload,id};
         }
         window.excluirConteudo = async function(id) {
             const item=cacheCatalogo.find(i=>i.id===id);
@@ -2747,13 +2748,18 @@ body.preview-locked{overflow:hidden}
             return youtubeAvailability(job.id,video);
         }
 
-        window.carregarMetadadosParaEdicao = function() {
+        function showSavedMetadata(item){
+            const index=cacheCatalogo.findIndex(entry=>entry.id===item.id);
+            if(index>=0)cacheCatalogo[index]=item;
+            carregarMetadadosParaEdicao(item);
+        }
+        window.carregarMetadadosParaEdicao = function(savedItem) {
             const selector=document.getElementById('meta-select-video');
             if(selector.disabled && metaOriginal && selector.value!==metaOriginal.id){selector.value=metaOriginal.id;return;}
             const selectId = selector.value;
-            const item = cacheCatalogo.find(c => c.id === selectId);
+            const item = savedItem?.id===selectId ? savedItem : cacheCatalogo.find(c => c.id === selectId);
             if (!item) return;
-            
+
             metaOriginal=item;
             renderMetaTree();
             metaNotice.textContent=item.metaYoutubePending ? 'Salvo no catálogo. Clique em Salvar alterações para tentar a sincronização pendente com o YouTube.' : '';
@@ -2824,7 +2830,7 @@ body.preview-locked{overflow:hidden}
             if(btn.disabled || !metaOriginal || metaOriginal.id!==id)return;
             const original=metaOriginal;
             const originalBtnText = "Salvar alterações";
-            let catalogSaved=false;
+            let savedItem;
             metaNotice.textContent='';
             btn.innerText = "PROCESSANDO..."; btn.disabled = true;
             const select=document.getElementById('meta-select-video');
@@ -2899,21 +2905,20 @@ body.preview-locked{overflow:hidden}
                 if(metaTrailers.changed && document.getElementById('meta-video-format').value==='full')
                     Object.assign(payload,await metaTrailers.save(payload.titulo,privacy || 'unlisted'));
                 // Executa a atualização do documento existente
-                await saveReplacement(id,payload,original);
-                catalogSaved=true;
+                savedItem=await saveReplacement(id,payload,original);
                 const coverFile=selectedMetaCoverFile;
-                Object.assign(original,payload);
                 if(sync){
                     const grant=await tokenResult;
                     if(grant.error)throw grant.error;
                     const check=await applyYoutubeMetadata(job,grant.token,coverFile,payload.isShort ?? original.isShort);
                     const ref=doc(db,'artifacts',appId,'public','data','catalog',id);
-                    await runTransaction(db,async tx=>{
+                    savedItem=await runTransaction(db,async tx=>{
                         const current=(await tx.get(ref)).data();
                         if(current?.metaYoutubePending?.revision!==job.revision)throw Error('O cadastro mudou durante a sincronização. Reabra a versão atual.');
-                        tx.update(ref,{metaYoutubePending:null,youtubeCheck:check});
+                        const synced={metaYoutubePending:null,youtubeCheck:check};
+                        tx.update(ref,synced);
+                        return {...current,...synced,id};
                     });
-                    original.metaYoutubePending=null;
                 }
                 showToast(payload.youtubeCheck ? "Cadastro atualizado · "+availabilityLabel(payload.youtubeCheck) : "Metadados, Vídeo e Trailer atualizados com sucesso!");
                 
@@ -2927,11 +2932,11 @@ body.preview-locked{overflow:hidden}
                 document.getElementById('meta-video-status').className = "text-[9px] text-green-400 italic truncate";
                 
                 // Recarrega a visualização para garantir que os dados novos apareçam no formulário
-                carregarMetadadosParaEdicao();
+                showSavedMetadata(savedItem);
                 metaNotice.textContent=sync?'Salvo no catálogo e sincronizado com o YouTube.':'Alterações salvas no catálogo.';
             } catch (err) {
-                if(catalogSaved)carregarMetadadosParaEdicao();
-                metaNotice.textContent=(catalogSaved?'Salvo no catálogo. Sincronização com o YouTube pendente. ':'')+(err.message || 'Erro ao salvar.');
+                if(savedItem)showSavedMetadata(savedItem);
+                metaNotice.textContent=(savedItem?'Salvo no catálogo. Sincronização com o YouTube pendente. ':'')+(err.message || 'Erro ao salvar.');
                 console.error("Erro Crítico na Edição de Metadados:", err);
                 showToast(err.message || "Erro ao salvar a atualização.", true);
             } finally {
