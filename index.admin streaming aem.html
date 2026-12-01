@@ -135,6 +135,9 @@ const isIos = () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCa
 .meta-folder li,.trailer-link{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .meta-folder li span,.trailer-link input{flex:1;min-width:100px;overflow-wrap:anywhere}
 .meta-folder li button,.trailer-link button{padding:5px 9px;border:1px solid #596271;border-radius:8px}
+.trailer-fields{width:100%;display:grid;gap:8px;min-width:0}
+.trailer-fields img{width:160px;max-width:100%;border-radius:6px}
+#meta-trailers li{padding:12px;background:#181b22;border-radius:8px}
 .meta-folder li button:disabled{opacity:.4}
 #form-metadados label{font-size:13px;color:#d6dbe2}
 #form-metadados input,#form-metadados select{font-size:14px}
@@ -1170,9 +1173,9 @@ body.preview-locked{overflow:hidden}
             return new Error(['YouTube '+status,reason,e.message,hint].filter(Boolean).join(' · '));
         }
 
-        async function uploadVideoToYoutube(file, { title, privacyStatus = 'unlisted', description = '', isShort = false, onProgress = () => {} } = {}) {
+        async function uploadVideoToYoutube(file, { title, privacyStatus = 'unlisted', description = '', isShort = false, accessToken, onProgress = () => {} } = {}) {
             if (!(file instanceof File) || !file.size || (!file.type.startsWith('video/') && !/\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(file.name))) throw new Error('Selecione um arquivo de vídeo válido.');
-            const token = await ensureYoutubeIdentity();
+            const token = accessToken || await ensureYoutubeIdentity();
             const mime = file.type || 'video/mp4';
             const response = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
                 method: 'POST',
@@ -1537,18 +1540,83 @@ body.preview-locked{overflow:hidden}
             let changed = false;
             host.innerHTML = '<summary>Trailers antes do filme</summary><fieldset><label>Adicionar arquivos de trailer<input type="file" multiple accept="video/*"></label><div class="trailer-link"><input type="url" placeholder="Link de um trailer no YouTube" aria-label="Link de um trailer no YouTube"><button type="button">Adicionar link</button></div><ol></ol><p role="status"></p></fieldset>';
             const fields=host.querySelector('fieldset'), files=host.querySelector('[type=file]'), link=host.querySelector('[type=url]'), list=host.querySelector('ol'), status=host.querySelector('p');
+            const editable = host.id === 'meta-trailers';
+            const previews = new Set();
+            function clearPreview(entry) {
+                if (entry.preview) {
+                    URL.revokeObjectURL(entry.preview);
+                    previews.delete(entry.preview);
+                    delete entry.preview;
+                }
+            }
+            function editFields(entry, row) {
+                const panel = document.createElement('div');
+                panel.className = 'trailer-fields';
+                function input(labelText, type, accept) {
+                    const label = document.createElement('label');
+                    label.textContent = labelText;
+                    const control = document.createElement('input');
+                    control.type = type;
+                    if (accept) control.accept = accept;
+                    label.append(control);
+                    panel.append(label);
+                    return control;
+                }
+                const id = galleryYoutubeId(entry.url);
+                const photo = document.createElement('img');
+                photo.alt = 'Capa do trailer';
+                const src = entry.preview || entry.capaUrl || (id && 'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg');
+                if (src) photo.src = src;
+                photo.hidden = !src;
+                panel.append(photo);
+                const title = input('Título do trailer no YouTube', 'text');
+                title.maxLength = 100;
+                title.value = entry.nome;
+                title.oninput = () => { entry.nome = title.value; entry.titleEdited = true; changed = true; };
+                const cover = input('Alterar capa', 'file', 'image/jpeg,image/png');
+                cover.onchange = () => {
+                    const file = cover.files[0];
+                    if (!file) return;
+                    if (!['image/jpeg','image/png'].includes(file.type) || file.size > 2*1024*1024) {
+                        status.textContent = 'Escolha uma capa JPG ou PNG de até 2 MB.';
+                        cover.value = '';
+                        return;
+                    }
+                    clearPreview(entry);
+                    entry.coverFile = file;
+                    entry.preview = URL.createObjectURL(file);
+                    previews.add(entry.preview);
+                    photo.src = entry.preview;
+                    photo.hidden = false;
+                    changed = true;
+                    status.textContent = '';
+                };
+                const replacement = input('Substituir arquivo do trailer', 'file', 'video/*');
+                const note = document.createElement('small');
+                note.textContent = entry.file ? entry.file.name : 'Um novo arquivo gera um novo link no YouTube. O vídeo anterior permanece no canal.';
+                replacement.onchange = () => {
+                    if (!replacement.files[0]) return;
+                    entry.file = replacement.files[0];
+                    note.textContent = entry.file.name;
+                    changed = true;
+                };
+                panel.append(note);
+                row.append(panel);
+            }
             function render() {
                 list.replaceChildren(...entries.map((entry,i)=>{
                     const row=document.createElement('li'), name=document.createElement('span');
                     name.textContent=(i+1)+'. '+entry.nome;
+                    if (editable) { name.textContent = "Trailer "+(i+1); }
                     row.append(name);
+                    if (editable) editFields(entry,row);
                     for(const [label,step] of [['Subir',-1],['Descer',1],['Remover',0]]){
                         const button=document.createElement('button');button.type='button';button.textContent=label;
                         button.disabled=step!==0 && !entries[i+step];
                         button.onclick=()=>{
                             changed=true;
                             entries.splice(i,1);
-                            if(step)entries.splice(i+step,0,entry);
+                            if(step)entries.splice(i+step,0,entry); else clearPreview(entry);
                             render();
                         };
                         row.append(button);
@@ -1570,26 +1638,56 @@ body.preview-locked{overflow:hidden}
                 link.value='';status.textContent='';render();
             };
             return {
+                get needsYoutube(){return editable && entries.some(entry=>entry.file || entry.titleEdited || entry.coverFile);},
                 get changed(){return changed || !!link.value.trim();},
                 reset(item={}) {
+                    for (const url of previews) URL.revokeObjectURL(url);
+                    previews.clear();
                     changed=false;
                     const old=item.trailers?.length ? item.trailers : item.trailerUrl ? [{url:item.trailerUrl}] : [];
                     entries=old.filter(t=>t?.url).map((t,i)=>({...t,nome:t.nome || 'Trailer '+(i+1)}));
                     link.value='';files.value='';status.textContent='';render();
                 },
-                async save(title,privacyStatus,notify=()=>{}) {
+                async save(title,privacyStatus,notify=()=>{},accessToken) {
                     if(link.value.trim())throw Error('Clique em Adicionar link para incluir o trailer.');
                     fields.disabled=true;
                     try {
-                        for(const [i,entry] of entries.entries()){
-                            if(entry.url)continue;
-                            const prefix='Trailer '+(i+1)+' de '+entries.length;
-                            const update=p=>{status.textContent=prefix+' · '+p+'%';notify(status.textContent);};
-                            update(0);
-                            const uploaded=await uploadVideoToYoutube(entry.file,{title:title+' - '+entry.nome,privacyStatus,onProgress:update});
-                            entry.url=uploaded.url;
+                        if (editable && entries.some(e => (e.file || e.titleEdited) && (!e.nome.trim() || [...e.nome.trim()].length > 100 || /[<>]/.test(e.nome)))) {
+                            throw Error('Use um título de 1 a 100 caracteres, sem < ou >, em cada trailer editado.');
                         }
-                        const trailers=entries.map(({nome,url})=>({nome,url}));
+                        let current = '';
+                        try {
+                            for (const [i,entry] of entries.entries()) {
+                                current = 'Trailer '+(i+1)+' de '+entries.length;
+                                const update = p => {status.textContent=current+' · '+p+'%';notify(status.textContent);};
+                                if (entry.file) {
+                                    update(0);
+                                    const uploaded = await uploadVideoToYoutube(entry.file,{
+                                        title:editable ? entry.nome.trim() : title+' - '+entry.nome,
+                                        privacyStatus,accessToken,onProgress:update
+                                    });
+                                    entry.url = uploaded.url;
+                                    delete entry.file;
+                                    delete entry.capaUrl;
+                                    delete entry.titleEdited;
+                                }
+                                if (editable && (entry.titleEdited || entry.coverFile)) {
+                                    const id = galleryYoutubeId(entry.url);
+                                    if (!id) throw Error('Para editar no YouTube, substitua o arquivo deste trailer por um vídeo enviado ao canal.');
+                                    const job = {id};
+                                    if (entry.titleEdited) job.title = entry.nome.trim();
+                                    if (entry.coverFile) job.cover = true;
+                                    await applyYoutubeMetadata(job,accessToken,entry.coverFile,false);
+                                    if (entry.coverFile) entry.capaUrl = 'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg?v='+Date.now();
+                                    delete entry.titleEdited;
+                                    delete entry.coverFile;
+                                }
+                            }
+                        } catch (error) {
+                            status.textContent = current+' · '+error.message;
+                            throw Error(status.textContent);
+                        }
+                        const trailers=entries.map(({preview,coverFile,titleEdited,file,...data})=>({...data,nome:data.nome.trim()}));
                         return {trailers,trailerUrl:trailers[0]?.url || ''};
                     }finally{fields.disabled=false;}
                 }
@@ -2860,7 +2958,8 @@ body.preview-locked{overflow:hidden}
                 if(ytId && 'title' in job && (!job.title || [...job.title].length>100))throw Error('Use um título de 1 a 100 caracteres para o YouTube.');
                 if(ytId && 'description' in job && new TextEncoder().encode(job.description).length>5000)throw Error('Reduza a descrição para até 5.000 bytes.');
                 const sync=ytId && (Object.keys(job).length>1 || selectedMetaCoverFile || (finalCoverUrl && finalCoverUrl!==original.capaUrl));
-                const tokenResult=sync ? ensureYoutubeIdentity('https://www.googleapis.com/auth/youtube.force-ssl').then(token=>({token}),error=>({error})) : null;
+                const editingTrailers = document.getElementById('meta-video-format').value==='full' && metaTrailers.needsYoutube;
+                const tokenResult=(sync || editingTrailers) ? ensureYoutubeIdentity('https://www.googleapis.com/auth/youtube.force-ssl').then(token=>({token}),error=>({error})) : null;
                 // 1. Upload de Nova Capa (se selecionada)
                 if (selectedMetaCoverFile) {
                     btn.innerText = "SUBINDO NOVA CAPA...";
@@ -2898,12 +2997,23 @@ body.preview-locked{overflow:hidden}
                     if(finalCoverUrl && finalCoverUrl!==original.capaUrl)job.cover=finalCoverUrl;
                     job.revision=crypto.randomUUID();payload.metaYoutubePending=job;
                 }else if(previous)payload.metaYoutubePending=null;
-                if(!sync && ytId && (ytId!==galleryYoutubeId(original.videoUrl) || !original.youtubeCheck))payload.youtubeCheck=await verifyVideo(ytId);
+                if(!sync && ytId && (ytId!==galleryYoutubeId(original.videoUrl) || !original.youtubeCheck)){
+                    if(editingTrailers){
+                        const grant=await tokenResult;
+                        if(grant.error)throw grant.error;
+                        const [video]=await lookupVideos([ytId],grant.token);
+                        payload.youtubeCheck=youtubeAvailability(ytId,video);
+                    }else payload.youtubeCheck=await verifyVideo(ytId);
+                }
                 if(finalVideoUrl) payload.videoUrl = finalVideoUrl;
                 if(finalVideoUrl && selectedMetaVideoFile) payload.isShort = document.getElementById('meta-video-format').value === 'short';
 
                 if(metaTrailers.changed && document.getElementById('meta-video-format').value==='full')
-                    Object.assign(payload,await metaTrailers.save(payload.titulo,privacy || 'unlisted'));
+                    {
+                    const grant=await tokenResult;
+                    if(grant?.error)throw grant.error;
+                    Object.assign(payload,await metaTrailers.save(payload.titulo,privacy || 'unlisted',undefined,grant?.token));
+                }
                 // Executa a atualização do documento existente
                 savedItem=await saveReplacement(id,payload,original);
                 const coverFile=selectedMetaCoverFile;
